@@ -25,7 +25,7 @@ Upcoming chores can appear immediately, a chosen time after completion, or a cho
 
 Completing a chore shows a short **Task completed / Undo** confirmation. Undo restores that specific occurrence, including one-off chores. The list keeps your scroll position by default, with an option in Settings to follow the completed chore instead.
 
-Not every chore that's due is a chore you can actually do right now. Swipe a card right, long-press it, or hit Delay… on the notification to push it back an hour, three hours, to tomorrow, or to a date you pick — the card picks up a tertiary "Delayed" badge instead of the usual overdue red until the snooze runs out. If a chore just shouldn't count this time around, swiping the other way or picking Skip asks you to confirm first (with a "Delay instead" escape hatch), then moves the occurrence on without logging it as done. Both delay and skip get the same undo pill as completing does.
+Not every chore that's due is a chore you can actually do right now. Swipe a card right, long-press it, or hit Delay… on the notification to push it back an hour, three hours, to tomorrow, or to a date and time you pick — the card picks up a tertiary "Delayed" badge instead of the usual overdue red until the snooze runs out. A chore that isn't due yet delays from its own due time rather than from right now, so a quick snooze can't land earlier than the thing it's snoozing. If a chore just shouldn't count this time around, swiping the other way or picking Skip asks you to confirm first (with a "Delay instead" escape hatch), then moves the occurrence on without logging it as done. Both delay and skip get the same undo pill as completing does.
 
 Settings groups appearance, chore behaviour, categories, notifications and backups in one place. Export writes every chore, category, completion and visibility rule to a JSON file you control. Import confirms before replacing your current data. Older backup files remain readable; appearance and scrolling preferences stay local to the device.
 
@@ -33,7 +33,7 @@ When something's due, you get a notification with Mark Complete, Delay… and Sk
 
 There's also a home screen widget, for the chores you want visible without unlocking the phone. It resizes from a compact "3 chores due" at its smallest up to a list grouped by category at its largest, with its own settings (reachable from the widget picker or by resizing it later) for whether it shows upcoming chores too, icons, compact rows, and background opacity.
 
-The color scheme follows your wallpaper on Android 12+ and respects system light/dark mode. Buttons and confirmation dialogs use Liquid Glass, with adjustable blur and a live sample in Settings. The scrolling header uses a separate progressive backdrop blur; chore cards keep a simpler translucent surface for readability.
+The color scheme follows your wallpaper on Android 12+ and respects system light/dark mode. Buttons and confirmation dialogs use Liquid Glass, with adjustable blur and a live sample in Settings — including the Mark Complete / Delay / Skip screen a chore opens into from Home or a notification tap, with a single status-tinted glow behind it instead of flat colour blocks. The scrolling header uses a separate progressive backdrop blur; chore cards keep a simpler translucent surface for readability.
 
 ## Offline, for real
 
