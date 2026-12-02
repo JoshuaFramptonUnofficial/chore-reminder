@@ -59,6 +59,7 @@ import com.chorereminder.R
 import com.chorereminder.ui.CompletionBar
 import com.chorereminder.ui.theme.progressiveHeader
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -140,10 +141,16 @@ fun HomeScreen(
     val headerBackdrop = rememberLayerBackdrop()
     val today by viewModel.today.collectAsStateWithLifecycle()
     val includeHidden by viewModel.includeHidden.collectAsStateWithLifecycle()
-    var pendingEarlyComplete by remember { mutableStateOf<TaskView?>(null) }
-    var pendingDelay by remember { mutableStateOf<TaskView?>(null) }
-    var pendingSkip by remember { mutableStateOf<TaskView?>(null) }
-    var pendingActionsFor by remember { mutableStateOf<TaskView?>(null) }
+    // Ids, not TaskView snapshots: a dialog resolves the live task from `tasksById`
+    // at render time, so anything that changes the chore's revision while a sheet
+    // is open (an undo, another device action, etc.) is reflected before the user
+    // actually confirms -- a stale captured TaskView would otherwise silently fail
+    // the optimistic-concurrency check when the action finally runs.
+    var pendingEarlyCompleteId by remember { mutableStateOf<Long?>(null) }
+    var pendingDelayId by remember { mutableStateOf<Long?>(null) }
+    var pendingSkipId by remember { mutableStateOf<Long?>(null) }
+    var pendingActionsForId by remember { mutableStateOf<Long?>(null) }
+    val tasksById = groups.flatMap { it.tasks }.associateBy { it.task.id }
 
     Scaffold(
         topBar = {
@@ -223,14 +230,14 @@ fun HomeScreen(
                             // to double-check -- especially since it reschedules the
                             // whole recurrence from today.
                             if (task.dueState == DueState.UPCOMING) {
-                                pendingEarlyComplete = task
+                                pendingEarlyCompleteId = task.task.id
                             } else {
                                 viewModel.complete(task)
                             }
                         },
-                        onDelay = { pendingDelay = task },
-                        onSkip = { pendingSkip = task },
-                        onLongPress = { pendingActionsFor = task },
+                        onDelay = { pendingDelayId = task.task.id },
+                        onSkip = { pendingSkipId = task.task.id },
+                        onLongPress = { pendingActionsForId = task.task.id },
                         // Completing a task re-sorts the list; animate the move
                         // instead of letting rows jump.
                         modifier = Modifier.animateItem(),
@@ -243,55 +250,76 @@ fun HomeScreen(
         }
     }
 
-    pendingEarlyComplete?.let { task ->
+    // Each pending dialog resolves its task fresh from `tasksById` so it always acts
+    // on the current revision; if the task vanishes out from under it (deleted, or
+    // consumed by another path) the dialog clears itself instead of hanging.
+    val liveEarlyComplete = tasksById[pendingEarlyCompleteId]
+    LaunchedEffect(pendingEarlyCompleteId, liveEarlyComplete) {
+        if (pendingEarlyCompleteId != null && liveEarlyComplete == null) pendingEarlyCompleteId = null
+    }
+    liveEarlyComplete?.let { task ->
         EarlyCompletionDialog(
             task = task,
             today = today,
             onConfirm = {
                 viewModel.complete(task)
-                pendingEarlyComplete = null
+                pendingEarlyCompleteId = null
             },
-            onDismiss = { pendingEarlyComplete = null },
+            onDismiss = { pendingEarlyCompleteId = null },
         )
     }
 
-    pendingDelay?.let { task ->
+    val liveDelay = tasksById[pendingDelayId]
+    LaunchedEffect(pendingDelayId, liveDelay) {
+        if (pendingDelayId != null && liveDelay == null) pendingDelayId = null
+    }
+    liveDelay?.let { task ->
         DelaySheet(
+            dueDate = task.nextDue,
+            today = today,
             onSelect = { option ->
                 viewModel.delay(task, option)
-                pendingDelay = null
+                pendingDelayId = null
             },
-            onDismiss = { pendingDelay = null },
+            onDismiss = { pendingDelayId = null },
         )
     }
 
-    pendingSkip?.let { task ->
+    val liveSkip = tasksById[pendingSkipId]
+    LaunchedEffect(pendingSkipId, liveSkip) {
+        if (pendingSkipId != null && liveSkip == null) pendingSkipId = null
+    }
+    liveSkip?.let { task ->
         SkipConfirmDialog(
             task = task,
             today = today,
             onConfirmSkip = {
                 viewModel.skip(task)
-                pendingSkip = null
+                pendingSkipId = null
             },
             onDelayInstead = {
-                pendingSkip = null
-                pendingDelay = task
+                pendingSkipId = null
+                pendingDelayId = task.task.id
             },
-            onCancel = { pendingSkip = null },
+            onCancel = { pendingSkipId = null },
         )
     }
 
-    pendingActionsFor?.let { task ->
+    val liveActionsFor = tasksById[pendingActionsForId]
+    LaunchedEffect(pendingActionsForId, liveActionsFor) {
+        if (pendingActionsForId != null && liveActionsFor == null) pendingActionsForId = null
+    }
+    liveActionsFor?.let { task ->
         TaskActionSheet(
             onDelay = {
-                pendingActionsFor = null
-                pendingDelay = task
+                pendingActionsForId = null
+                pendingDelayId = task.task.id
             },
             onSkip = {
-                pendingActionsFor = null
-                pendingSkip = task
+                pendingActionsForId = null
+                pendingSkipId = task.task.id
             },
-            onDismiss = { pendingActionsFor = null },
+            onDismiss = { pendingActionsForId = null },
         )
     }
 }

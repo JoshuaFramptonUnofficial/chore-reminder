@@ -24,7 +24,7 @@ fun formatDelayedUntil(until: Instant, today: LocalDate, zone: ZoneId = ZoneId.s
     return when (zoned.toLocalDate()) {
         today -> "Delayed until ${zoned.toLocalTime().format(SHORT_TIME)}"
         today.plusDays(1) -> "Delayed until tomorrow"
-        else -> "Delayed until ${formatDate(zoned.toLocalDate())}"
+        else -> "Delayed until ${formatDate(zoned.toLocalDate())}, ${zoned.toLocalTime().format(SHORT_TIME)}"
     }
 }
 

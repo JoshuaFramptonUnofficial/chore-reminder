@@ -283,6 +283,18 @@ class RepositoryTest {
         assertEquals(2L, restored.completionRevision)
     }
 
+    @Test fun delayingAgainAfterUndoingADelay_succeedsWithThePostUndoRevision() = runBlocking {
+        val id = task()
+        repository.snoozeTask(id, 0, at.plusSeconds(3600))
+        val restored = repository.restoreSnooze(id, 1, previousSnoozedUntil = null, previousSnoozeRevision = null)!!
+        // The stale pre-undo revision must no longer work...
+        assertNull(repository.snoozeTask(id, 1, at.plusSeconds(7200)))
+        // ...but acting again with the current, post-undo revision does.
+        val resnoozed = repository.snoozeTask(id, restored.completionRevision, at.plusSeconds(7200))!!
+        assertEquals(at.plusSeconds(7200), resnoozed.snoozedUntil)
+        assertEquals(3L, resnoozed.completionRevision)
+    }
+
     @Test fun skippingAdvancesTheNextDueDate_justLikeCompleting() = runBlocking {
         val id = task()
         val original = repository.getTask(id)!!.nextDue

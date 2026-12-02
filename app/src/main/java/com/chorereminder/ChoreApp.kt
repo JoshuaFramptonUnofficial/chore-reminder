@@ -189,7 +189,7 @@ class AppContainer(private val context: Context) {
     suspend fun delayTask(taskId: Long, expectedRevision: Long, option: DelayOption) = reminderMutex.withLock {
         val before = repository.getTask(taskId) ?: return@withLock
         val previousLastNotifiedOn = reminderHistory.lastNotifiedOn(taskId)
-        val until = option.resolve(Instant.now())
+        val until = option.resolve(Instant.now(), before.nextDue)
         repository.snoozeTask(taskId, expectedRevision, until) ?: return@withLock
         changed(taskId, expectedRevision + 1)
         // A delay re-arms today's slot, so today's delivery receipt must not block

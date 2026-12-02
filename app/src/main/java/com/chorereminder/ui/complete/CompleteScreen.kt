@@ -4,15 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,9 +45,12 @@ import com.chorereminder.ui.formatDate
 import com.chorereminder.ui.formatDelayedUntil
 import com.chorereminder.ui.formatDueLabel
 import java.time.Instant
+import com.chorereminder.ui.theme.LiquidPillButton
 import com.chorereminder.ui.theme.glassPanel
 import com.chorereminder.ui.theme.glassSource
 import com.chorereminder.ui.theme.glassTint
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.rememberHazeState
 import java.time.LocalDate
 
@@ -68,6 +78,20 @@ fun CompleteScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val hazeState = rememberHazeState()
     val today by viewModel.today.collectAsStateWithLifecycle()
+    // What the glow behind the card refracts through for the action buttons below --
+    // a sibling of those buttons, not a parent, so the capture isn't circular.
+    val backdrop = rememberLayerBackdrop()
+    val statusTint = when (val s = state) {
+        is CompleteUiState.Ready -> {
+            val delayed = s.task.delayedUntil?.isAfter(Instant.now()) == true
+            when {
+                delayed -> MaterialTheme.colorScheme.tertiary
+                s.task.dueState == DueState.OVERDUE -> MaterialTheme.colorScheme.error
+                else -> MaterialTheme.colorScheme.primary
+            }
+        }
+        else -> MaterialTheme.colorScheme.primary
+    }
 
     Box(
         modifier = Modifier
@@ -76,7 +100,7 @@ fun CompleteScreen(
             .glassSource(hazeState),
         contentAlignment = Alignment.Center,
     ) {
-        BackdropWash()
+        BackdropWash(tint = statusTint, modifier = Modifier.layerBackdrop(backdrop))
 
         when (val s = state) {
             is CompleteUiState.Loading -> CircularProgressIndicator()
@@ -151,7 +175,7 @@ fun CompleteScreen(
                     )
                     Spacer(Modifier.height(12.dp))
 
-                    Button(
+                    LiquidPillButton(
                         onClick = {
                             if (view.dueState == DueState.UPCOMING) {
                                 confirmEarly = true
@@ -159,27 +183,37 @@ fun CompleteScreen(
                                 viewModel.confirm(onFinished)
                             }
                         },
+                        backdrop = backdrop,
                         enabled = !s.saving,
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                        ),
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null)
                         Text("Mark Complete", style = MaterialTheme.typography.titleMedium)
                     }
-                    TextButton(
-                        onClick = { showDelaySheet = true },
-                        enabled = !s.saving,
+                    Spacer(Modifier.height(12.dp))
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Text("Delay…")
-                    }
-                    TextButton(
-                        onClick = { confirmSkip = true },
-                        enabled = !s.saving,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Skip…")
+                        LiquidPillButton(
+                            onClick = { showDelaySheet = true },
+                            backdrop = backdrop,
+                            enabled = !s.saving,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Delay…")
+                        }
+                        LiquidPillButton(
+                            onClick = { confirmSkip = true },
+                            backdrop = backdrop,
+                            enabled = !s.saving,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text("Skip…")
+                        }
                     }
                     TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                         Text("Not yet")
@@ -187,6 +221,8 @@ fun CompleteScreen(
 
                     if (showDelaySheet) {
                         DelaySheet(
+                            dueDate = view.nextDue,
+                            today = today,
                             onSelect = { option ->
                                 showDelaySheet = false
                                 viewModel.delay(option, onFinished)
@@ -228,29 +264,21 @@ fun CompleteScreen(
     }
 }
 
-/** Subtle colour wash so the glass card has something to blur against. */
+/**
+ * A single soft glow behind the card, tinted by the chore's own status colour
+ * (tertiary when delayed, error when overdue, primary otherwise) -- the "pop of
+ * colour" the glass card and buttons refract, replacing two flat colour blocks.
+ */
 @Composable
-private fun BackdropWash() {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-    ) {
+private fun BackdropWash(tint: Color, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .align(Alignment.TopCenter)
-                .clip(RoundedCornerShape(140.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
-        )
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(220.dp)
-                .align(Alignment.BottomCenter)
-                .clip(RoundedCornerShape(120.dp))
-                .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)),
+                .size(360.dp)
+                .background(
+                    Brush.radialGradient(listOf(tint.copy(alpha = 0.5f), tint.copy(alpha = 0f))),
+                    shape = CircleShape,
+                ),
         )
     }
 }
